@@ -1,0 +1,8 @@
+{
+  "framework": null,
+  "installCommand": null,
+  "buildCommand": "node scripts/build.mjs",
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "trailingSlash": false
+}

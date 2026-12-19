@@ -1,29 +1,47 @@
 # Web3Forms contact form (Itminān site)
 
-The contact form in `screens/itminan-bubbly/ItminanWebsite.html` submits to Web3Forms via async `fetch` (no mailto redirect, stays on-page).
+The contact form in `index.html` submits to Web3Forms via async `fetch` (no mailto redirect, stays on-page). Web3Forms is kept as the submission backend.
 
-## Required configuration
+## How the access key is handled
 
-Set your Web3Forms access key (from https://web3forms.com). The delivery recipient is the email configured for that key in the Web3Forms dashboard.
+- The real access key is **never** stored in source files or committed to Git.
+- `index.html` (source) reads `window.ITMINAN_WEB3FORMS_ACCESS_KEY` (or a `data-web3forms-key` attribute) and forwards it as `access_key` to `https://api.web3forms.com/submit`.
+- During deployment, `scripts/build.mjs` reads `WEB3FORMS_ACCESS_KEY` from the build environment and injects `window.ITMINAN_WEB3FORMS_ACCESS_KEY` into the generated `dist/index.html` before the existing form script runs.
+- The build fails with a clear, non-sensitive error if `WEB3FORMS_ACCESS_KEY` is missing.
+- **Important:** Because this is a client-side form, the injected key is present in the generated browser HTML/JS and is public to site visitors. This is expected for Web3Forms client-side usage; restrict/rotate the key in the Web3Forms dashboard as needed. The delivery recipient is configured for that key in the Web3Forms dashboard.
 
-**Environment variable:** `WEB3FORMS_ACCESS_KEY` (see `.env.example`).
+## Vercel setup (exact steps)
 
-Because this is a static HTML export (no build step), the key must be injected at deploy/serve time using one of:
+1. Open the Vercel project for this repository.
+2. Go to **Project Settings → Environment Variables**.
+3. Add a variable:
+   - **Name:** `WEB3FORMS_ACCESS_KEY`
+   - **Value:** your Web3Forms access key
+   - **Environments:** enable **Production** and **Preview** (enable Development too if you use Vercel dev builds that require it).
+4. Save the variable.
+5. **Redeploy** after adding or changing the variable (environment variable changes apply to new deployments, not already-built deployments).
+6. Vercel build settings for this static site:
+   - Framework Preset: `Other`
+   - Install Command: `None` / empty (or `null` via `vercel.json`)
+   - Build Command: `node scripts/build.mjs`
+   - Output Directory: `dist`
 
-1. **Hosting/platform env injection (recommended):** configure `WEB3FORMS_ACCESS_KEY` in your host and inject it before `</body>` (or in a small config script) as:
-   ```html
-   <script>window.ITMINAN_WEB3FORMS_ACCESS_KEY="YOUR_KEY";</script>
-   ```
-   (e.g. Netlify snippet injection, Cloudflare Pages Worker/HTMLRewriter, or your server template.)
+`vercel.json` in this repo already configures the build command and `dist` output.
 
-2. **Data attribute:** set `data-web3forms-key="YOUR_KEY"` on the `<form id="contact-form">` element during deployment.
+## Local build test (no real key required)
 
-3. **Local/manual test:** temporarily run in the browser console or add the script tag above with your key. Do not commit real keys.
+Use a temporary dummy value; never use or print a real key:
 
-The form posts JSON to `https://api.web3forms.com/submit` with `access_key`, `name`, `email`, `phone`, `subject`, `message`, plus a honeypot `botcheck` field.
+```bash
+WEB3FORMS_ACCESS_KEY="dummy-test-key" node scripts/build.mjs
+```
 
-## Behavior
+This generates `dist/` with the injected configuration. The source `index.html` remains unchanged.
+
+## Behavior preserved
+
 - Validates required Full name, Email, Message (and email format) before sending.
 - Shows Sending / Success / Error states; prevents duplicate submits while sending.
 - Clears the form only on successful submission; keeps values on failure.
-- Includes the selected subject in the submitted payload/email.
+- Includes selected subject, phone, and honeypot `botcheck` in the submitted payload.
+- Posts JSON to `https://api.web3forms.com/submit`.
